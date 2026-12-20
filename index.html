@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<link rel="icon" type="image/png" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/logo.png">
+<link rel="stylesheet" href="css/app.css">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ระบบบริหารโรงเรียน</title>
+<meta name="claude:search" content="ต้นแบบระบบบริหารโรงเรียนแบบเข้าระบบเดียว เน้นงานสารบรรณตามขั้นตอนจริง สารบรรณกลางลงรับพร้อมไฟล์หลักและไฟล์ประกอบ เกษียนเสนอ ผู้อำนวยการลงนามมอบฝ่าย กลุ่มสาระการเรียนรู้ หรือแจ้งเวียนทุกคน สารบรรณฝ่ายลงรับและเสนอรองผู้อำนวยการ รองฯ ลงนามสั่งการมอบกลุ่มงาน กลุ่มสาระการเรียนรู้ ครูรายบุคคล หรือครูทุกคน ครูกดรับทราบ ลงนามด้วยลายเซ็นอิเล็กทรอนิกส์ ลากย้ายตราได้ สีบอกสถานะชัดเจน มีหลังบ้านจัดการผู้ใช้ ตำแหน่ง ฝ่าย งาน กลุ่มสาระการเรียนรู้ สิทธิ์ และรักษาราชการแทน พื้นขาว แถบเลือดหมู ดำ ทอง คล้ายระบบ e-office">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600&family=Sarabun:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<header class="top" id="top"></header>
+
+<div class="shell" id="shell"><aside id="side" aria-label="เมนูหลัก"></aside><main class="wrap" id="app"></main></div>
+
+
+
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="sht"><div class="sheet" id="sheet"></div></div>
+<footer class="foot"><span>ต้นแบบ · รายชื่อ ฝ่าย และงาน ดึงจากคำสั่งที่ 525/2569 · หนังสือในระบบเป็นตัวอย่าง · ข้อมูลเก็บไว้ในเบราว์เซอร์นี้เท่านั้น</span><button id="reset">ล้างกลับเป็นค่าเริ่มต้น</button></footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="js/vendor/jszip.min.js"></script>
+<script src="js/vendor/pdfmake.min.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/data/seed.js"></script>
+<script src="js/vendor/pdf-fonts.js"></script>
+<script src="js/app.js"></script>
+<script type="module" src="js/sync.js"></script>
+</body>
+</html>
