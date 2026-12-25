@@ -9,7 +9,11 @@ import { getDatabase, ref, get, update, onChildAdded, onChildChanged, onChildRem
   from "./vendor/firebase/firebase-database.js";
 
 const LOCAL_ONLY = new Set(["me"]);
-const cfg = window.NPW_FIREBASE || {};
+const RAW = window.NPW_FIREBASE;
+// รองรับหลายรูปแบบ: ค่าตรง ๆ, ซ้อนใน firebaseConfig, หรือวางโค้ด const firebaseConfig = {...}
+let cfg = RAW && RAW.firebaseConfig ? RAW.firebaseConfig : (RAW || {});
+try { if (!cfg.apiKey && typeof firebaseConfig !== "undefined") cfg = firebaseConfig; } catch (e) {}
+const CFG_BROKEN = RAW === undefined && !cfg.apiKey;
 const ROOT = (window.NPW_DB_ROOT || "npw").replace(/[.#$\[\]]/g, "_");
 const N = window.NPW;
 
@@ -25,14 +29,27 @@ const setPill = (txt, col) => { pill.innerHTML = `<i style="width:8px;height:8px
 
 if (!N) {
   setPill("ระบบโหลดไม่ครบ", "#b91c1c");
+} else if (CFG_BROKEN) {
+  setPill("ไฟล์ js/firebase-config.js ผิดรูปแบบ · ทำงานแบบออฟไลน์", "#b91c1c");
+  console.error("[NPW sync] โหลด js/firebase-config.js ไม่สำเร็จ (อาจพิมพ์ผิด) ดู error ด้านบน");
 } else if (!cfg.apiKey || !cfg.databaseURL) {
   setPill("ออฟไลน์ · เก็บในเครื่องนี้", "#9ca3af");
 } else {
   start().catch(err => {
     console.error("[NPW sync]", err);
-    setPill("เชื่อมฐานข้อมูลไม่ได้ · เก็บในเครื่อง", "#b45309");
+    setPill(why(err, "เชื่อมฐานข้อมูลไม่ได้") + " · เก็บในเครื่อง", "#b45309");
   });
 }
+
+function why(err, d) {
+  const m = String(err && (err.code || err.message) || "");
+  if (/permission/i.test(m)) return "ฐานข้อมูลไม่อนุญาต (ตรวจ Rules)";
+  if (/timeout/i.test(m)) return "ติดต่อฐานข้อมูลไม่ได้ (ตรวจ databaseURL/อินเทอร์เน็ต)";
+  return d;
+}
+const PKEY = "npw-pending";
+const pend = new Set((() => { try { return JSON.parse(localStorage.getItem(PKEY) || "[]"); } catch (e) { return []; } })());
+const savePend = () => { try { localStorage.setItem(PKEY, JSON.stringify([...pend])); } catch (e) {} };
 
 async function start() {
   setPill("กำลังเชื่อมฐานข้อมูล…", "#f59e0b");
@@ -66,7 +83,7 @@ async function start() {
   const keepLocal = () => { try { localStorage.setItem(N.KEY, JSON.stringify(N.S)); } catch (e) {} };
 
   /* ---------- โหลดครั้งแรก ---------- */
-  const snap = await get(stRef);
+  const snap = await Promise.race([get(stRef), new Promise((_, r) => setTimeout(() => r(new Error("timeout")), 15000))]);
   if (snap.exists()) {
     const remote = snap.val();
     const me = N.S.me;
@@ -74,6 +91,8 @@ async function start() {
     for (const k in remote) {
       try { next[k] = JSON.parse(remote[k]); last[k] = remote[k]; } catch (e) {}
     }
+    // หมวดที่เครื่องนี้แก้ไว้แต่ยังส่งไม่สำเร็จ → ใช้ของเครื่องนี้แล้วส่งขึ้นใหม่
+    for (const k of pend) if (k in N.S) next[k] = N.S[k];
     next.me = me && Array.isArray(next.users) && next.users.some(u => u.id === me) ? me : null;
     N.S = next;
     keepLocal();
@@ -85,23 +104,33 @@ async function start() {
     await update(stRef, all);
   }
 
-  /* ---------- ส่งเฉพาะหมวดที่เปลี่ยน ---------- */
-  let pushT = null;
+  /* ---------- ส่งเฉพาะหมวดที่เปลี่ยน (ส่งไม่สำเร็จจะลองใหม่) ---------- */
+  let pushT = null, busyPush = false;
   const push = () => {
     clearTimeout(pushT);
     pushT = setTimeout(() => {
+      if (busyPush) { push(); return; }
       const ch = {}, seen = new Set();
       for (const k of keysOf()) {
         const e = enc(k), v = JSON.stringify(N.S[k]);
         seen.add(e);
-        if (v !== undefined && v !== last[e]) { ch[e] = v; last[e] = v; }
+        if (v !== undefined && v !== last[e]) { ch[e] = v; pend.add(e); }
       }
-      for (const e in last) if (!seen.has(e)) { ch[e] = null; delete last[e]; }
-      if (!Object.keys(ch).length) return;
+      for (const e in last) if (!seen.has(e)) { ch[e] = null; pend.add(e); }
+      if (!Object.keys(ch).length) { if (pend.size) { pend.clear(); savePend(); } return; }
+      savePend(); busyPush = true;
       setPill("กำลังบันทึก…", "#f59e0b");
-      update(stRef, ch)
-        .then(() => setPill("ออนไลน์ · บันทึกแล้ว", "#16a34a"))
-        .catch(err => { console.error("[NPW sync]", err); setPill("บันทึกขึ้นฐานข้อมูลไม่ได้", "#b91c1c"); N.toast && N.toast("บันทึกขึ้นฐานข้อมูลไม่สำเร็จ ข้อมูลยังอยู่ในเครื่องนี้"); });
+      Promise.race([update(stRef, ch), new Promise((_, r) => setTimeout(() => r(new Error("timeout")), 20000))])
+        .then(() => {
+          for (const e in ch) { if (ch[e] === null) delete last[e]; else last[e] = ch[e]; pend.delete(e); }
+          savePend(); busyPush = false;
+          setPill("ออนไลน์ · บันทึกแล้ว", "#16a34a");
+        })
+        .catch(err => {
+          busyPush = false; console.error("[NPW sync]", err);
+          setPill(why(err, "บันทึกขึ้นฐานข้อมูลไม่ได้") + " · จะลองใหม่", "#b91c1c");
+          setTimeout(push, 5000);
+        });
     }, 250);
   };
   N.onSave = push;
@@ -109,7 +138,7 @@ async function start() {
   /* ---------- รับการเปลี่ยนแปลงจากเครื่องอื่น ---------- */
   const apply = s => {
     const k = s.key, v = s.val();
-    if (LOCAL_ONLY.has(k) || v === last[k]) return;
+    if (LOCAL_ONLY.has(k) || v === last[k] || pend.has(k)) return;
     try { N.S[k] = JSON.parse(v); last[k] = v; } catch (e) { return; }
     keepLocal(); redraw();
   };
