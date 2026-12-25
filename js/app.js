@@ -395,28 +395,39 @@ function newForm(){
    <div class="drop"><b>ไฟล์ประกอบ</b> <span class="hint">เลือกได้หลายไฟล์</span><input type="file" id="natt" multiple><div id="aprev" class="hint">${nf.att.map(f=>esc(f.name)).join(', ')}</div></div>
    <div><button class="btn" data-act="recv">ลงรับ แล้วไปเกษียนเสนอ ผอ.</button></div></div>`;
 }
+/* ส่วนพับได้ของตัวเลือกผู้รับ: เปิดค้างตามที่ผู้ใช้เปิดไว้ */
+const PGO={};
+const subN=n=>String(n).replace(/^กลุ่มสาระการเรียนรู้/,'');
+function pg(id,title,btn,body,open){const o=id in PGO?PGO[id]:open;return `<details class="rpg" data-pg="${id}"${o?' open':''}><summary><span class="rpg-t">${title}</span><span class="rpg-n" data-pgn="${id}"></span>${btn||''}</summary><div class="rpg-b">${body}</div></details>`}
+function pgCount(){document.querySelectorAll('details.rpg').forEach(d=>{const n=d.querySelectorAll('.pick button[aria-pressed=true]:not(.all),.ppl input:checked').length,c=d.querySelector('.rpg-n');if(c){c.textContent=n?'เลือก '+n:'';c.hidden=!n}});
+  const sm=document.querySelector('[data-actsum]');if(sm){const n=(typeof picked==='function'&&$('pcnt'))?picked().length:0,u=V.pick&&V.pick.u?[...V.pick.u].length:0;sm.textContent=$('pcnt')?(V.pick.gr.has('ALL')?'ผู้รับ: ทุกคน':n?`ผู้รับ ${n} คน`:'ยังไม่ได้เลือกผู้รับ'):(u?`มอบ ${u} หน่วยงาน/คน`:'ยังไม่ได้เลือกผู้รับ')}}
+document.addEventListener('toggle',e=>{const d=e.target;if(d.classList&&d.classList.contains('rpg'))PGO[d.dataset.pg]=d.open},true);
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('details.rpg>summary button'))e.preventDefault()},true);
 function unitPicker(){
   const nm=a=>a.map(u=>short(u.n)).join(', ')||'ยังไม่กำหนด';
-  return `<div class="gh">ฝ่าย</div><div class="pick">${WDEPTS.map(x=>`<button data-un="${x.id}" aria-pressed="${V.pick.u.has(x.id)}">${x.n}<small>สารบรรณ: ${esc(nm(secOf(x.id)))} · รองฯ: ${esc(nm(viceOf(x.id)))}</small></button>`).join('')}</div>
-  <div class="gh">กลุ่มสาระการเรียนรู้ (ส่งตรง ไม่ผ่านฝ่าย)</div><div class="pick">${S.subs.map(s=>`<button data-un="${s.id}" aria-pressed="${V.pick.u.has(s.id)}">${esc(s.n)}<small>หัวหน้า: ${esc(nm([un(s.head)].filter(Boolean)))}</small></button>`).join('')}</div>
-  <div class="gh">รายบุคคล (ส่งตรงถึงครูที่เลือก ไม่ผ่านฝ่าย)</div>${[...V.pick.u].filter(x=>x.startsWith('p:')).length?`<div class="pick">${[...V.pick.u].filter(x=>x.startsWith('p:')).map(x=>`<button data-un="${x}" aria-pressed="true">${esc(unitN(x))}<small>${esc(un(x.slice(2))?.title||'')} · แตะเพื่อเอาออก</small></button>`).join('')}</div>`:''}
+  const ps=[...V.pick.u].filter(x=>x.startsWith('p:'));
+  const q=(V.upq||'').trim();
+  return pg('u-dept','ฝ่าย','',`<div class="pick">${WDEPTS.map(x=>`<button data-un="${x.id}" aria-pressed="${V.pick.u.has(x.id)}">${x.n}<small>สารบรรณ: ${esc(nm(secOf(x.id)))} · รองฯ: ${esc(nm(viceOf(x.id)))}</small></button>`).join('')}</div>`,true)
+  +pg('u-sub',`กลุ่มสาระการเรียนรู้ (${S.subs.length})`,'',`<p class="hint" style="margin:0 0 6px">ส่งตรงถึงหัวหน้ากลุ่มสาระ ไม่ผ่านฝ่าย</p><div class="pick sm">${S.subs.map(s=>`<button data-un="${s.id}" aria-pressed="${V.pick.u.has(s.id)}" title="${esc(s.n)} · หัวหน้า: ${esc(nm([un(s.head)].filter(Boolean)))}">${esc(subN(s.n))}<small>${esc(nm([un(s.head)].filter(Boolean)))}</small></button>`).join('')}</div>`,S.subs.some(s=>V.pick.u.has(s.id)))
+  +pg('u-per','รายบุคคล','',`<p class="hint" style="margin:0 0 6px">ส่งตรงถึงครูที่เลือก ไม่ผ่านฝ่าย</p>${ps.length?`<div class="pick sm">${ps.map(x=>`<button data-un="${x}" aria-pressed="true" title="แตะเพื่อเอาออก">${esc(unitN(x))}<small>✕</small></button>`).join('')}</div>`:''}
   <input type="search" id="upq" value="${esc(V.upq||'')}" placeholder="พิมพ์ชื่อครูเพื่อมอบเป็นรายบุคคล" aria-label="ค้นหาครู" style="margin-top:6px">
-  ${(V.upq||'').trim()?`<div class="pick" style="margin-top:6px">${active().filter(p=>p.n.includes(V.upq.trim())&&!V.pick.u.has('p:'+p.id)).slice(0,8).map(p=>`<button data-un="p:${p.id}">${esc(p.n)}<small>${esc(p.title)} · ${esc(dsh(p.d)||'')}</small></button>`).join('')||'<span class="hint">ไม่พบชื่อ</span>'}</div>`:''}
-  <div class="gh">แจ้งเวียน</div><div class="pick big"><button data-un="all" aria-pressed="${V.pick.u.has('all')}">ครูและบุคลากรทุกคน (${ALLN()} คน)<small>ส่งตรงถึงทุกคนเพื่อรับทราบ ไม่ผ่านฝ่าย</small></button></div>`;
+  ${q?`<div class="pick sm" style="margin-top:6px">${active().filter(p=>p.n.includes(q)&&!V.pick.u.has('p:'+p.id)).slice(0,8).map(p=>`<button data-un="p:${p.id}" title="${esc(p.title)}">${esc(p.n)}<small>${esc(dsh(p.d)||'')}</small></button>`).join('')||'<span class="hint">ไม่พบชื่อ</span>'}</div>`:''}`,ps.length>0||!!q)
+  +`<div class="pick big" style="margin-top:10px"><button data-un="all" aria-pressed="${V.pick.u.has('all')}">แจ้งเวียนครูและบุคลากรทุกคน (${ALLN()} คน)<small>ส่งตรงถึงทุกคนเพื่อรับทราบ ไม่ผ่านฝ่าย</small></button></div>`;
 }
 function xPick(local){const ids=new Set(local.map(p=>p.id)),sel=[...V.pick.to].filter(x=>!ids.has(x)),q=(V.xpq||'').trim();
-  return `<div class="gh">ครูต่างฝ่าย/ต่างกลุ่ม (ค้นหาได้ทั้งโรงเรียน)</div>${sel.length?`<div class="pick">${sel.map(x=>`<button data-xp="${x}" aria-pressed="true">${esc(un(x)?.n||'')}<small>${esc(un(x)?.title||'')} · แตะเพื่อเอาออก</small></button>`).join('')}</div>`:''}
+  return pg('x-per','ครูต่างฝ่าย/ต่างกลุ่ม (ค้นหาทั้งโรงเรียน)','',`${sel.length?`<div class="pick sm">${sel.map(x=>`<button data-xp="${x}" aria-pressed="true" title="แตะเพื่อเอาออก">${esc(un(x)?.n||'')}<small>✕</small></button>`).join('')}</div>`:''}
   <input type="search" id="xpq" value="${esc(V.xpq||'')}" placeholder="พิมพ์ชื่อครูที่ไม่ได้อยู่ในรายชื่อด้านบน" aria-label="ค้นหาครูทั้งโรงเรียน" style="margin-top:6px">
-  ${q?`<div class="pick" style="margin-top:6px">${active().filter(p=>p.n.includes(q)&&!ids.has(p.id)&&!V.pick.to.has(p.id)).slice(0,8).map(p=>`<button data-xp="${p.id}">${esc(p.n)}<small>${esc(p.title)} · ${esc(dsh(p.d)||'')}</small></button>`).join('')||'<span class="hint">ไม่พบชื่อ หรือครูคนนี้อยู่ในรายชื่อด้านบนแล้ว</span>'}</div>`:''}`}
+  ${q?`<div class="pick sm" style="margin-top:6px">${active().filter(p=>p.n.includes(q)&&!ids.has(p.id)&&!V.pick.to.has(p.id)).slice(0,8).map(p=>`<button data-xp="${p.id}" title="${esc(p.title)}">${esc(p.n)}<small>${esc(dsh(p.d)||'')}</small></button>`).join('')||'<span class="hint">ไม่พบชื่อ หรือครูคนนี้อยู่ในรายชื่อด้านบนแล้ว</span>'}</div>`:''}`,sel.length>0||!!q)}
 function recipPicker(mode,unit){
-  if(mode==='srcv'){const sb=headOfSub(ME());return `<div class="pick" style="margin-bottom:8px"><button class="all" data-act="rall">ทั้ง${esc(sb.n)} (${sb.mem.length} คน)</button><button data-act="rclr">ล้างการเลือก</button></div><div class="ppl" id="ppl">${sb.mem.map(un).filter(p=>p&&p.on).map(pp).join('')}</div><p class="cnt" id="pcnt"></p>${xPick(sb.mem.map(un).filter(p=>p&&p.on))}`}
+  if(mode==='srcv'){const sb=headOfSub(ME()),ms=sb.mem.map(un).filter(p=>p&&p.on);return `<div class="pick" style="margin-bottom:8px"><button class="all" data-act="rall">ทั้ง${esc(sb.n)} (${sb.mem.length} คน)</button><button data-act="rclr">ล้างการเลือก</button></div><div class="ppl" id="ppl">${ms.map(pp).join('')}</div><p class="cnt" id="pcnt"></p>${xPick(ms)}`}
   const gs=S.groups.filter(g=>g.d===unit),all=V.pick.gr.has('ALL'),mem=deptMembers(unit);
+  const hasG=gs.some(g=>V.pick.gr.has(g.id)),hasS=S.subs.some(s=>V.pick.gr.has(s.id)),hasP=mem.some(p=>V.pick.to.has(p.id));
   return `<div class="pick big"><button data-grp="ALL" aria-pressed="${all}">ครูและบุคลากรทุกคนในโรงเรียน (${ALLN()} คน)<small>ใช้เมื่อต้องการให้ทุกคนรับทราบ ตราลงนามจะเขียนสั้น ๆ ไม่ไล่ชื่อ</small></button></div>
   <div id="rpx"${all?' hidden':''}>
-  <div class="gh">งานใน${dn(unit)} (${gs.length})<button data-act="gall">เลือกทุกงาน</button></div><div class="pick">${gs.map(g=>`<button data-grp="${g.id}" aria-pressed="${V.pick.gr.has(g.id)}">${esc(g.n)}<small>${g.mem.length} คน · หัวหน้า ${esc(short(un(g.head)?.n||'-'))}</small></button>`).join('')}</div>
-  <div class="gh">กลุ่มสาระการเรียนรู้ (${S.subs.length})<button data-act="sall">เลือกทุกกลุ่มสาระการเรียนรู้</button></div><div class="pick">${S.subs.map(s=>`<button data-grp="${s.id}" aria-pressed="${V.pick.gr.has(s.id)}">${esc(s.n)}<small>${s.mem.length} คน</small></button>`).join('')}</div>
-  <div class="gh">รายบุคคลใน${dn(unit)} (${mem.length})<button data-act="rall">เลือกทั้งฝ่าย</button></div>
-  <div class="ppl" id="ppl">${mem.map(pp).join('')}</div>${xPick(mem)}<div class="pick" style="margin-top:6px"><button data-act="rclr">ล้างการเลือกทั้งหมด</button></div></div>
+  ${pg('r-grp',`งานใน${dn(unit)} (${gs.length})`,'<button data-act="gall">เลือกทุกงาน</button>',`<div class="pick sm">${gs.map(g=>`<button data-grp="${g.id}" aria-pressed="${V.pick.gr.has(g.id)}" title="${g.mem.length} คน · หัวหน้า ${esc(short(un(g.head)?.n||'-'))}">${esc(g.n)}<small>${g.mem.length}</small></button>`).join('')}</div>`,true)}
+  ${pg('r-sub',`กลุ่มสาระการเรียนรู้ (${S.subs.length})`,'<button data-act="sall">เลือกทุกกลุ่ม</button>',`<div class="pick sm">${S.subs.map(s=>`<button data-grp="${s.id}" aria-pressed="${V.pick.gr.has(s.id)}" title="${esc(s.n)} · ${s.mem.length} คน">${esc(subN(s.n))}<small>${s.mem.length}</small></button>`).join('')}</div>`,hasS)}
+  ${pg('r-per',`รายบุคคลใน${dn(unit)} (${mem.length})`,'<button data-act="rall">เลือกทั้งฝ่าย</button>',`<div class="ppl" id="ppl">${mem.map(pp).join('')}</div>`,hasP)}
+  ${xPick(mem)}<div class="pick" style="margin-top:8px"><button data-act="rclr">ล้างการเลือกทั้งหมด</button></div></div>
   <p class="cnt" id="pcnt"></p>`;
 }
 const pp=p=>`<label class="pp"><input type="checkbox" value="${p.id}"${V.pick.to.has(p.id)?' checked':''}><span>${esc(p.n)}<small>${esc(p.title)}</small></span></label>`;
@@ -428,7 +439,7 @@ function signBlock(label,act){
   <label><span>ลงนามในตำแหน่ง</span><select id="ttl">${ts.map(t=>`<option${t.startsWith('รักษา')&&act==='dir'?' selected':''}>${esc(t)}</option>`).join('')}</select></label>
   <div class="sigbox" style="margin-top:10px">${u.sig?`<img src="${esc(u.sig)}" alt="ลายเซ็นของคุณ"><span class="hint">ลายเซ็นของคุณ</span>`:'<span class="rt">ยังไม่ได้ตั้งลายเซ็น</span>'}<button class="btn ghost sm" data-act="sig">${u.sig?'เปลี่ยนลายเซ็น':'ตั้งลายเซ็น'}</button></div>
   <div class="place">แตะหรือลากกรอบประสีแดงบนหน้าเอกสาร เพื่อเลือกตำแหน่งที่จะลงนามไม่ให้บังข้อความ</div>
-  <button class="btn gold" data-act="${act}">${label}</button>`;
+  <div class="actbar"><span data-actsum></span><button class="btn gold" data-act="${act}">${label}</button></div>`;
 }
 function ackBlock(d,ids,title){
   if(!can('track')||!ids.length)return '';
@@ -462,7 +473,7 @@ function det(){
    <h4 style="margin-top:14px">มอบหมาย</h4><p class="hint" style="margin:0 0 4px">สารบรรณกลางเสนอ: <b>${esc(d.sugg.map(unitN).join(', ')||'—')}</b></p>${unitPicker()}${signBlock('ลงนามมอบหมาย','dir')}</div>`;
   if(a==='drcv')side=`<div class="sec">${sw}<h4>ลงรับเข้า${dn(unit)}</h4><p class="hint" style="margin-top:0">สารบรรณ${dn(unit)}: ${secOf(unit).map(x=>esc(short(x.n))+(x.id===S.main[unit]?' (หลัก)':' (สำรอง)')).join(', ')} · ใครว่างก็ลงรับได้<br>ระบบออกเลขรับ <b>${nextNo(unit)}/${BE}</b> และประทับตรารับของฝ่าย แล้วเสนอ <b>${esc(viceOf(unit).map(v=>v.n).join(', ')||'รองผู้อำนวยการ')}</b></p>
    <h4>ข้อความเสนอรองฯ</h4>${quick(['เพื่อโปรดพิจารณาสั่งการ','เห็นควรมอบงานที่เกี่ยวข้อง','เห็นควรแจ้งครูทุกคนทราบ'])}${kt}
-   <h4 style="margin-top:14px">เสนอผู้รับ (รองฯ ปรับได้)</h4>${recipPicker('d',unit)}<div class="place">ลากกรอบประสีแดงบนหน้าเอกสาร เพื่อเลือกตำแหน่งตรารับของฝ่าย</div><button class="btn" data-act="drcv">ลงรับและเสนอรองฯ</button></div>`;
+   <h4 style="margin-top:14px">เสนอผู้รับ (รองฯ ปรับได้)</h4>${recipPicker('d',unit)}<div class="place">ลากกรอบประสีแดงบนหน้าเอกสาร เพื่อเลือกตำแหน่งตรารับของฝ่าย</div><div class="actbar"><span data-actsum></span><button class="btn" data-act="drcv">ลงรับและเสนอรองฯ</button></div></div>`;
   if(a==='vice'){const f=d.flow[unit];side=`<div class="sec">${sw}<h4>สารบรรณฝ่ายเสนอ</h4><div class="order">${esc(f.pnote||'—')}<small>ผู้รับที่เสนอ: ${esc([...(f.pgr||[]).map(unitN),...(f.pto||[]).map(p=>'ครู'+short(un(p).n))].join(', ')||'—')}</small><small>โดย ${esc(f.rcvBy||'-')} · สารบรรณ${dn(unit)}</small></div></div>
    <div class="sec"><h4>คำสั่งการ</h4>${quick(['ทราบ ดำเนินการ','ดำเนินการและรายงานผล','แจ้งทราบ','ประสานงานกับผู้เกี่ยวข้อง'])}${kt}<h4 style="margin-top:14px">มอบให้</h4>${recipPicker('d',unit)}${signBlock('ลงนามสั่งการและส่งต่อ','vice')}</div>`}
   if(a==='srcv')side=`<div class="sec"><h4>ลงรับเข้า${esc(headOfSub(u).n)}</h4><p class="hint" style="margin-top:0">ผอ. มอบตรงถึงกลุ่มสาระการเรียนรู้ เลือกครูที่รับผิดชอบได้เลย</p>${quick(['โปรดดำเนินการ','แจ้งครูในกลุ่มสาระการเรียนรู้ทราบ'])}${kt}<h4 style="margin-top:14px">มอบครู</h4>${recipPicker('srcv')}<div class="place">ลากกรอบประสีแดงเพื่อเลือกตำแหน่งตรารับของกลุ่มสาระการเรียนรู้</div><button class="btn" data-act="srcv">ลงรับและมอบครู</button></div>`;
@@ -477,7 +488,7 @@ function det(){
   ${ch.length?`<div class="chain"><i>ส่งต่อมาโดย</i>${ch.map(c=>`<span><b>${esc(short(c[0]))}</b> ${esc(c[1])} · ${esc(c[2])}</span>`).join('<i>→</i>')}</div>`:''}</div>
   <div class="dv"><div class="pp-wrap">${copies}${paper(d,ctx,a?ghostStamp(d):null)}<p class="ptip">ตรารับลากย้ายได้จนกว่าสารบรรณกลางจะลงนามเกษียน หลังลงนามแล้วตราทุกอันจะล็อก ส่วนตำแหน่งที่จะลงนามของคุณ (กรอบประแดง) ลากได้ก่อนกดลงนาม</p></div><div>${side}${filesHtml(d)}<div class="sec"><h4>เส้นทางเอกสาร</h4><ol class="tl">${d.log.map(([tm,x])=>`<li><time>${esc(tm)}</time>${esc(x)}</li>`).join('')}</ol></div></div></div>`;
 }
-function rpCount(){const c=$('pcnt');if(!c)return;const n=picked().length;c.textContent=n?`ผู้รับทั้งหมด ${n} คน`:'ยังไม่ได้เลือกผู้รับ';const x=$('rpx');if(x)x.hidden=V.pick.gr.has('ALL');updGhost()}
+function rpCount(){pgCount();const c=$('pcnt');if(!c)return;const n=picked().length;c.textContent=n?`ผู้รับทั้งหมด ${n} คน`:'ยังไม่ได้เลือกผู้รับ';const x=$('rpx');if(x)x.hidden=V.pick.gr.has('ALL');updGhost()}
 
 /* ================= โมดูลงานธุรการ: ขอเลข ================= */
 const NTYPE={out:['หนังสือส่ง','เลขหนังสือส่งออกภายนอก',n=>'ที่ '+S.ncfg.prefix+'/'+n.no],ord:['คำสั่ง','เลขคำสั่งโรงเรียน',n=>'คำสั่งที่ '+n.no+'/'+n.ry],memo:['บันทึกข้อความ','เลขบันทึกข้อความภายใน',n=>'ที่ '+n.no+'/'+n.ry]};
@@ -1007,9 +1018,33 @@ function mpSeed(){
 }
 
 const thNum=v=>String(v??'').replace(/[0-9]/g,d=>'๐๑๒๓๔๕๖๗๘๙'[d]);
+
+/* ตัดขอบว่างรอบลายเซ็น ให้ลายเซ็นเต็มกรอบ (ใหญ่ขึ้นโดยไม่เปลี่ยนขนาดกรอบ) */
+const SIGT={};
+function sigTrim(src,mode){
+  if(typeof src!=='string'||!src.startsWith('data:image'))return Promise.resolve(src);
+  const ck=(mode||'')+src.length+src.slice(-64);if(SIGT[ck])return SIGT[ck];
+  return SIGT[ck]=new Promise(res=>{const im=new Image();im.onload=()=>{try{
+    const W=im.naturalWidth,H=im.naturalHeight;if(!W||!H)return res(src);
+    const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(im,0,0);
+    const d=x.getImageData(0,0,W,H).data;let x0=W,y0=H,x1=-1,y1=-1;
+    for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){const i=(y*W+xx)*4;if(d[i+3]>24&&!(d[i]>232&&d[i+1]>232&&d[i+2]>232)){if(xx<x0)x0=xx;if(xx>x1)x1=xx;if(y<y0)y0=y;if(y>y1)y1=y}}
+    if(x1<0)return res(src);
+    const pd=Math.round(Math.max(x1-x0,y1-y0)*.03)+2;x0=Math.max(0,x0-pd);y0=Math.max(0,y0-pd);x1=Math.min(W-1,x1+pd);y1=Math.min(H-1,y1+pd);if(mode==='x'){y0=0;y1=H-1}
+    const w=x1-x0+1,h=y1-y0+1;if(w>=W-4&&h>=H-4)return res(src);
+    const o=document.createElement('canvas');o.width=w;o.height=h;o.getContext('2d').drawImage(c,x0,y0,w,h,0,0,w,h);res(o.toDataURL('image/png'))
+  }catch(e){res(src)}};im.onerror=()=>res(src);im.src=src});
+}
+async function sigTrimAll(){
+  if(S.sigTrimV===1)return;const jobs=[];
+  const walk=o=>{if(!o||typeof o!=='object')return;if(Array.isArray(o)){o.forEach(walk);return}
+    for(const k in o){const v=o[k];if(k==='sig'&&typeof v==='string'&&v.startsWith('data:image'))jobs.push(sigTrim(v).then(t=>{o[k]=t}));else if(v&&typeof v==='object')walk(v)}};
+  walk(S);
+  await Promise.all(jobs);S.sigTrimV=1;save();render();
+}
 function dotTime(root){if(!root||root.nodeType!==1)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentElement?.tagName||'')?2:1});let n;while(n=w.nextNode()){const v=n.nodeValue;if(v.indexOf(':')>-1){const r=dotT(v);if(r!==v)n.nodeValue=r}}}
 function thaiPaper(root){(root.matches&&root.matches('.paper')?[root]:[...root.querySelectorAll?root.querySelectorAll('.paper'):[]]).forEach(pp=>{const w=document.createTreeWalker(pp,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode())if(/[0-9]/.test(n.nodeValue))n.nodeValue=thNum(n.nodeValue)})}
-try{new MutationObserver(ms=>{for(const m of ms){const t=m.target.nodeType===3?m.target.parentElement:m.target;if(!t)continue;dotTime(t);try{tdpEnhance(t.nodeType===1?t:t.parentElement)}catch(e){}const pp=t.closest&&t.closest('.paper');if(pp)thaiPaper(pp);else m.addedNodes.forEach(x=>{if(x.nodeType===1)thaiPaper(x)})}}).observe(document.documentElement,{subtree:true,childList:true,characterData:true})}catch(e){}
+try{new MutationObserver(ms=>{for(const m of ms){const t=m.target.nodeType===3?m.target.parentElement:m.target;if(!t)continue;dotTime(t);try{tdpEnhance(t.nodeType===1?t:t.parentElement)}catch(e){}try{cselEnhance(t.nodeType===1?t:t.parentElement)}catch(e){}const pp=t.closest&&t.closest('.paper');if(pp)thaiPaper(pp);else m.addedNodes.forEach(x=>{if(x.nodeType===1)thaiPaper(x)})}}).observe(document.documentElement,{subtree:true,childList:true,characterData:true})}catch(e){}
 try{dotTime(document.body);tdpEnhance(document.body)}catch(e){}
 function mpIssueMemo(sb){const r=rnd(sb.rid);let nm=sb.memo&&S.nums.find(n=>n.id===sb.memo.id&&n.st==='ok');if(nm)return nm;
   nm={id:'n'+Date.now(),type:'memo',no:nextNum('memo'),ry:BE,su:'ขออนุญาตใช้แผนการจัดการเรียนรู้ '+(sb.code||'')+' '+(sb.title||'')+' ภาคเรียนที่ '+r.term,to:'ผู้อำนวยการโรงเรียน',by:sb.by,date:thDate(),dv:TODAY,at:now(),st:'ok',src:'mp'};
@@ -1230,7 +1265,8 @@ function memSheet(id){
 let pad=null;
 function sigSheet(){
   const u=ME();
-  openSheet(`<div class="ph"><h2 id="sht">ลายเซ็นของฉัน</h2><p>เซ็นด้วยนิ้วหรือเมาส์ในกรอบ หรืออัปโหลดรูปลายเซ็นที่สแกนไว้</p></div><div class="pb"><canvas id="pad" width="900" height="300" aria-label="กรอบเซ็นชื่อ"></canvas>
+  openSheet(`<div class="ph"><h2 id="sht">ลายเซ็นของฉัน</h2><p>เซ็นด้วยนิ้วหรือเมาส์ในกรอบ หรืออัปโหลดรูปลายเซ็นที่สแกนไว้</p></div><div class="pb"><div class="padw"><canvas id="pad" width="900" height="300" aria-label="กรอบเซ็นชื่อ"></canvas><div class="padg" aria-hidden="true"><span class="padl">บรรทัดชื่อ · เซ็นต่ำกว่าเส้นนี้จะทับชื่อ</span><span class="padn">(${esc(u.n)})</span></div></div>
+  <p class="hint" style="margin:4px 0 0">เซ็นให้อยู่ในกรอบประ ส่วนที่เลยขอบกรอบจะถูกตัดออก · ลายเซ็นจะวางบนตราตามตำแหน่งในกรอบนี้</p>
   <div class="drop"><b>อัปโหลดไฟล์ลายเซ็น</b> <span class="hint">PNG หรือ JPG บนพื้นขาว ระบบจะลบพื้นหลังขาวให้</span><input type="file" id="sigf" accept="image/*"></div>
   <p class="hint" style="margin:0">ระบบจริงควรยืนยันตัวตนอีกครั้ง (รหัส PIN หรือ OTP) ก่อนใช้ลายเซ็นทุกครั้ง</p></div>
   <div class="act"><button class="btn ghost" data-act="padclr">ล้างกรอบ</button><span><button class="btn ghost" data-act="close">ปิด</button> <button class="btn" data-act="padsave">บันทึกลายเซ็น</button></span></div>`);
@@ -1332,6 +1368,158 @@ document.addEventListener('click',e=>{const lb=e.target.closest&&e.target.closes
 document.addEventListener('pointerdown',e=>{if(TDP.el&&!TDP.el.contains(e.target)&&!(e.target.closest&&e.target.closest('.tdp-btn')))tdpClose()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&TDP.el){e.stopPropagation();tdpClose()}},true);
 addEventListener('resize',()=>{if(TDP.el)tdpPlace()});document.addEventListener('scroll',e=>{if(TDP.el&&!TDP.el.contains(e.target))tdpPlace()},true);
+
+/* ---------- ช่องเลือก ---------- */
+/* ---------- ช่องเลือกแบบระบบวาดเอง (แทน select ของเบราว์เซอร์) ----------
+ * select เดิมยังอยู่ (ซ่อน) เป็นตัวเก็บค่า โค้ดเดิมอ่าน .value และฟัง change ได้เหมือนเดิม
+ * เปิดทันที, ค้นหาได้เมื่อรายการ ≥ 8, ใช้คีย์บอร์ด ↑ ↓ Enter Esc ได้
+ */
+const CS = { sel: null, btn: null, pop: null, items: [], hi: -1 };
+function csText(s) { const o = s.options[s.selectedIndex]; return o ? o.textContent : ''; }
+function cselSync(s) {
+  const b = s._csb; if (!b) return;
+  const t = csText(s);
+  if (b.firstChild.textContent !== t) b.firstChild.textContent = t;
+  b.disabled = s.disabled;
+  b.title = t;
+}
+function cselEnhance(root) {
+  if (!root || !root.querySelectorAll) return;
+  const list = root.matches && root.matches('select') ? [root] : root.querySelectorAll('select');
+  list.forEach(s => {
+    if (s._csb || s.multiple || s.dataset.native !== undefined || s.closest('#tdp')) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cs-btn ' + s.className;
+    if (s.getAttribute('style')) b.setAttribute('style', s.getAttribute('style'));
+    b.setAttribute('aria-haspopup', 'listbox');
+    const lab = s.getAttribute('aria-label'); if (lab) b.setAttribute('aria-label', lab);
+    b.innerHTML = '<span class="cs-t"></span><svg class="cs-c" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    b._css = s; s._csb = b;
+    s.classList.add('cs-src');
+    s.after(b);
+    cselSync(s);
+  });
+}
+/* โค้ดที่ตั้ง .value / .selectedIndex ตรง ๆ ให้ปุ่มเปลี่ยนตาม */
+(() => {
+  const P = HTMLSelectElement.prototype;
+  for (const k of ['value', 'selectedIndex']) {
+    const d = Object.getOwnPropertyDescriptor(P, k);
+    if (!d || !d.set) continue;
+    Object.defineProperty(P, k, { configurable: true, enumerable: d.enumerable, get: d.get,
+      set(v) { d.set.call(this, v); if (this._csb) cselSync(this); } });
+  }
+})();
+document.addEventListener('change', e => { if (e.target._csb) cselSync(e.target); }, true);
+
+function cselClose(focusBtn) {
+  if (!CS.pop) return;
+  CS.pop.remove(); CS.pop = null;
+  if (CS.btn) { CS.btn.setAttribute('aria-expanded', 'false'); CS.btn.classList.remove('on'); if (focusBtn) CS.btn.focus(); }
+  CS.sel = CS.btn = null; CS.items = []; CS.hi = -1;
+}
+function cselPlace() {
+  const p = CS.pop, b = CS.btn; if (!p || !b) return;
+  const r = b.getBoundingClientRect(), vw = innerWidth, vh = innerHeight;
+  const w = Math.min(Math.max(r.width, 220), 520, vw - 16);
+  p.style.width = w + 'px';
+  p.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + 'px';
+  const below = vh - r.bottom - 10, above = r.top - 10;
+  const up = below < 260 && above > below;
+  const mh = Math.max(160, Math.min(380, up ? above : below));
+  p.style.maxHeight = mh + 'px';
+  p.style.top = up ? '' : (r.bottom + 6) + 'px';
+  p.style.bottom = up ? (vh - r.top + 6) + 'px' : '';
+}
+function cselRender(q) {
+  const s = CS.sel, ul = CS.pop.querySelector('.cs-l');
+  const qq = (q || '').trim().toLowerCase();
+  let h = '', n = 0; CS.items = [];
+  const add = (o, grp) => {
+    if (o.hidden) return;
+    const t = o.textContent;
+    if (qq && !t.toLowerCase().includes(qq) && !(grp || '').toLowerCase().includes(qq)) return;
+    const i = CS.items.length; CS.items.push(o);
+    const on = o.index === s.selectedIndex;
+    h += `<li role="option" id="cs-o${i}" data-csi="${i}" class="cs-o${on ? ' sel' : ''}${o.disabled ? ' dis' : ''}" aria-selected="${on}"${o.disabled ? ' aria-disabled="true"' : ''}>${esc(t)}</li>`;
+    n++;
+  };
+  [...s.children].forEach(c => {
+    if (c.tagName === 'OPTGROUP') {
+      const before = h; const lab = c.label;
+      const ghead = `<li class="cs-g" role="presentation">${esc(lab)}</li>`;
+      let inner = ''; const save = h; h = '';
+      [...c.children].forEach(o => add(o, lab)); inner = h; h = save;
+      if (inner) h += ghead + inner;
+    } else if (c.tagName === 'OPTION') add(c);
+  });
+  ul.innerHTML = h || '<li class="cs-e">ไม่พบรายการ</li>';
+  CS.hi = CS.items.findIndex(o => o.index === s.selectedIndex);
+  if (CS.hi < 0 || qq) CS.hi = CS.items.findIndex(o => !o.disabled);
+  cselHi(true);
+}
+function cselHi(scroll) {
+  CS.pop.querySelectorAll('.cs-o.hi').forEach(x => x.classList.remove('hi'));
+  const el = CS.pop.querySelector(`[data-csi="${CS.hi}"]`);
+  if (el) { el.classList.add('hi'); if (scroll) el.scrollIntoView({ block: 'nearest' }); CS.pop.querySelector('.cs-l').setAttribute('aria-activedescendant', el.id); }
+}
+function cselPick(i) {
+  const o = CS.items[i], s = CS.sel; if (!o || o.disabled) return;
+  const changed = s.selectedIndex !== o.index;
+  s.selectedIndex = o.index;
+  cselClose(true);
+  if (changed) { s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }
+}
+function cselOpen(b) {
+  const s = b._css; if (!s || s.disabled) return;
+  if (CS.btn === b) { cselClose(true); return; }
+  cselClose();
+  CS.sel = s; CS.btn = b;
+  const many = s.options.length >= 8;
+  const p = document.createElement('div');
+  p.id = 'csp'; p.className = 'cs-p';
+  p.innerHTML = (many ? '<div class="cs-q"><input type="search" placeholder="พิมพ์เพื่อค้นหา…" aria-label="ค้นหารายการ" autocomplete="off"></div>' : '') + '<ul class="cs-l" role="listbox" tabindex="-1"></ul>';
+  document.body.appendChild(p); CS.pop = p;
+  b.setAttribute('aria-expanded', 'true'); b.classList.add('on');
+  cselRender('');
+  cselPlace();
+  const inp = p.querySelector('input');
+  if (inp) {
+    if (matchMedia('(pointer:fine)').matches) inp.focus({ preventScroll: true });
+    inp.addEventListener('input', () => cselRender(inp.value));
+  } else p.querySelector('.cs-l').focus({ preventScroll: true });
+  p.addEventListener('keydown', cselKey);
+  p.addEventListener('click', e => { const li = e.target.closest('[data-csi]'); if (li) cselPick(+li.dataset.csi); });
+  p.addEventListener('pointermove', e => { const li = e.target.closest('[data-csi]'); if (li && +li.dataset.csi !== CS.hi) { CS.hi = +li.dataset.csi; cselHi(false); } });
+}
+function cselKey(e) {
+  if (!CS.pop) return;
+  const n = CS.items.length;
+  const step = d => { if (!n) return; let i = CS.hi; for (let k = 0; k < n; k++) { i = (i + d + n) % n; if (!CS.items[i].disabled) break; } CS.hi = i; cselHi(true); };
+  if (e.key === 'ArrowDown') { e.preventDefault(); step(1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (CS.hi >= 0) cselPick(CS.hi); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cselClose(true); }
+  else if (e.key === 'Tab') cselClose();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.cs-btn');
+  if (b) { e.preventDefault(); e.stopPropagation(); cselOpen(b); return; }
+  // กดที่ข้อความหัวช่อง (label) ให้เปิดรายการด้วย
+  const lb = e.target.closest && e.target.closest('label');
+  if (lb && !e.target.closest('input,select,textarea,button,a')) {
+    const bs = lb.querySelectorAll('.cs-btn');
+    if (bs.length === 1 && !lb.querySelector('input:not([type=hidden]),textarea,.tdp-btn')) { e.preventDefault(); cselOpen(bs[0]); }
+  }
+}, true);
+document.addEventListener('keydown', e => {
+  const b = e.target.closest && e.target.closest('.cs-btn');
+  if (b && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === ' ' || e.key === 'Enter') && !CS.pop) { e.preventDefault(); cselOpen(b); }
+});
+document.addEventListener('pointerdown', e => { if (CS.pop && !CS.pop.contains(e.target) && !(e.target.closest && e.target.closest('.cs-btn') === CS.btn)) cselClose(); }, true);
+addEventListener('resize', () => cselClose());
+addEventListener('scroll', e => { if (CS.pop && !(e.target.nodeType === 1 && CS.pop.contains(e.target))) { if (CS.btn && document.body.contains(CS.btn)) cselPlace(); else cselClose(); } }, true);
 
 /* ---------- ปฏิทินกิจกรรม ---------- */
 /* ================= ปฏิทินกิจกรรม ================= */
@@ -2186,7 +2374,7 @@ document.addEventListener('click',ev=>{
   if(ds.u){userSheet(un(ds.u));return}
   if(ds.role){V.role=ds.role;render();return}
   if(ds.q){const o=$('kt');o.value=ds.q;updGhost();return}
-  if(ds.un){V.pick.u.has(ds.un)?V.pick.u.delete(ds.un):V.pick.u.add(ds.un);t.setAttribute('aria-pressed',V.pick.u.has(ds.un));updGhost();return}
+  if(ds.un){V.pick.u.has(ds.un)?V.pick.u.delete(ds.un):V.pick.u.add(ds.un);t.setAttribute('aria-pressed',V.pick.u.has(ds.un));updGhost();pgCount();return}
   if(ds.grp){V.pick.gr.has(ds.grp)?V.pick.gr.delete(ds.grp):V.pick.gr.add(ds.grp);t.setAttribute('aria-pressed',V.pick.gr.has(ds.grp));rpCount();return}
   if(ds.ug!==undefined){document.querySelectorAll('#nu button').forEach(b=>b.setAttribute('aria-pressed',b===t));return}
   if(ds.gedit){memSheet(ds.gedit);return}
@@ -2279,7 +2467,7 @@ document.addEventListener('click',ev=>{
   if(a==='void'){const d=D();ask('ยกเลิกหนังสือฉบับนี้?',`เลขรับ ${rnoS(d)} “${esc(d.su)}” จะหายจากแฟ้มของทุกคน แต่ยังอยู่ในทะเบียนพร้อมบันทึกว่าใครยกเลิก`,'ยกเลิกหนังสือ',()=>{d.st='void';d.log.push([now(),u.n+' ยกเลิกหนังสือ']);save();toast('ยกเลิกหนังสือแล้ว');render()});return}
   if(a==='sig'){sigSheet();return}
   if(a==='padclr'){pad.x.clearRect(0,0,pad.c.width,pad.c.height);pad.drawn=false;return}
-  if(a==='padsave'){if(!pad.drawn){toast('กรุณาเซ็นหรืออัปโหลดก่อน');return}u.sig=pad.c.toDataURL('image/png');save();close();toast('บันทึกลายเซ็นแล้ว');render();return}
+  if(a==='padsave'){if(!pad.drawn){toast('กรุณาเซ็นหรืออัปโหลดก่อน');return}const raw=pad.c.toDataURL('image/png');u.sig=raw;save();close();toast('บันทึกลายเซ็นแล้ว');render();sigTrim(raw,'x').then(t=>{if(t!==raw&&u.sig===raw){u.sig=t;save();render()}});return}
   if(a==='sigclr'){const x=un(V.edit.id);ask('ล้างลายเซ็น?',`ลายเซ็นของ ${esc(x.n)} จะถูกลบ ต้องตั้งใหม่ก่อนลงนามครั้งถัดไป (ตราที่ลงไปแล้วไม่เปลี่ยน)`,'ล้างลายเซ็น',()=>{x.sig='';alog('ล้างลายเซ็นของ '+x.n);toast('ล้างลายเซ็นแล้ว');render()});return}
   if(a==='new')userSheet(null);
   if(a==='close')close();
@@ -2387,7 +2575,7 @@ if(!S.tt.rtv){S.tt.rooms.forEach(r=>{if(!r.t)r.t=/คอม/.test(r.n)?'com':'cl
 if(S.tt.pub&&!S.tt.pubs){const v={id:'v'+Date.now().toString(36),term:S.tt.term,at:S.tt.pub.at,by:'',slots:JSON.parse(JSON.stringify(S.tt.pub.slots)),data:ttSnapData(S.tt)};S.tt.pubs=[v];S.tt.pub.vid=v.id;const h=(S.tt.hist||[]).find(x=>x.term===S.tt.term);if(h)h.vid=v.id}
 if(S.tt.pub&&!(S.tt.hist||[]).some(h=>h.term===S.tt.term))ttArchive();
 if(!S.typd){S.users.forEach(u=>{if(['t56','t57','t58','t59','t60','t61','t62','t63','t64','t65','t66'].includes(u.id))u.typ='stf';else if(!u.typ)u.typ=typOf(u)});S.typd=1;save()}
-
 window.NPW={get S(){return S},set S(v){S=v},KEY,me:()=>S.me,render:()=>render(),toast:t=>toast(t),onSave:null};
 render();
+setTimeout(()=>sigTrimAll().catch(()=>{}),400);
 }
